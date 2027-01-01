@@ -1,0 +1,11 @@
+# One keyword per line. Lines starting with # are ignored.
+# Capital letters don't matter. Whole words only: "fan" won't match "fantastic".
+#
+#   tower fan            both words must be in the title, in any order
+#   "air fryer"          this exact phrase
+#   lego -duplo          must have lego, must not have duplo
+#   dyson max:150        only if the price is £150 or less
+
+tower
+lego
+"air fryer"
