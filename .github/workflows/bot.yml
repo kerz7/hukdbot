@@ -1,0 +1,66 @@
+name: Deal bot
+
+on:
+  schedule:
+    - cron: "3-59/5 * * * *" # every 5 minutes, the fastest GitHub allows
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Send a test message to Discord
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # for the keep-alive commit
+
+concurrency:
+  group: deal-bot
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      # Remembers which deals were already posted.
+      - uses: actions/cache/restore@v6
+        with:
+          path: state
+          key: posted-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: posted-
+
+      - name: Check deals
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          KEYWORDS: ${{ secrets.KEYWORDS }}
+        run: |
+          # Find the bot, whether it is at the top level or in a folder.
+          bot=$(git ls-files 'bot.py' '*/bot.py' | head -n 1)
+          [ -n "$bot" ] || { echo "bot.py is not in this repository"; exit 1; }
+          dir=$(dirname "$bot")
+          [ "$dir" = . ] || cp "$dir/bot.py" "$dir/keywords.txt" .
+          before=$(cat state/posted.json 2>/dev/null | sha256sum)
+          status=0
+          python3 bot.py ${{ inputs.test && '--test' || '' }} || status=$?
+          after=$(cat state/posted.json 2>/dev/null | sha256sum)
+          [ "$before" = "$after" ] || echo "CHANGED=true" >> "$GITHUB_ENV"
+          exit $status
+
+      - uses: actions/cache/save@v6
+        if: always() && env.CHANGED == 'true'
+        with:
+          path: state
+          key: posted-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # GitHub switches off schedules after 60 days without a commit.
+      - name: Keep alive
+        if: always()
+        run: |
+          age=$(( ($(date +%s) - $(git log -1 --format=%ct)) / 86400 ))
+          if [ "$age" -ge 40 ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "Keep schedule active"
+            git push
+          fi
