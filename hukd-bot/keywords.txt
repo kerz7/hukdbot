@@ -6,6 +6,18 @@
 #   lego -duplo          must have lego, must not have duplo
 #   dyson max:150        only if the price is £150 or less
 
+clearance
+error
+glitch
+stacked
+BLC
+epp
+garmin
+mistake
 tower
-lego
-"air fryer"
+msi
+acer
+unidays
+carers
+perksatwork
+costco
